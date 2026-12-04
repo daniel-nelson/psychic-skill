@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.111.0 — 2026-12-04
+
+### Changed
+
+- **`testing.md`** — "Every bug is a missing spec": the missing spec is a missing case in the spec of the module that owns the broken rule, added as an `it` or a table row there; a cancelled `Booking` that still gets a reminder is a case in `BookingReminderService`'s spec, not `BookingsController`'s, and goes in a caller's spec only when the owner was right and the caller failed to use it. A rule is tested once, at its owner: a caller's spec asserts that it uses the owner. An `it.each` row earns its place only with a different path or outcome, or a boundary that flips the outcome; every row stays in a table built from production values (a generated enum, or values filtered by the code's own predicate) and in a hostile-input table. Moving a rule to a new owner gives that owner a unit spec and, in the same change, deletes or retargets the specs that asserted the rule at its old home.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/psychic` 3.19.3 and `@rvoh/psychic-spec-helpers` 3.7.x.
+
 ## 0.110.0 — 2026-11-17
 
 ### Added
