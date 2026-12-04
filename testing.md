@@ -19,7 +19,7 @@ This applies even when:
 
 Spec **before** committing the fix, not "later": once the fix is committed, the urgency evaporates and the gap stays open.
 
-**Test a rule once, at its owner.** A caller's spec asserts that it uses the owner, not the owner's rule again ([Testing Principle 3](#testing-principles) is the controller case). An `it.each` row earns its place only with a different path or outcome; rows varying only the input along one path to the same outcome are one test, while a boundary row that flips the outcome counts. Keep every row of a table built from production values (a generated `BookingStatusesEnumValues`, or values filtered by the code's own predicate), which covers a new value automatically, and of a hostile-input table, each row a different forged input through one filter.
+**Test a rule once, at its owner.** A caller's spec asserts that it uses the owner, not the owner's rule again ([Testing Principle 3](#testing-principles) is the controller case). An `it.each` row earns its place with a different outcome or input class the contract handles (falsy versus truthy, empty versus non-empty), whether or not today's code branches on it; rows interchangeable within a class are one test, while a boundary row that flips the outcome counts. Keep every row of a table built from production values (a generated `BookingStatusesEnumValues`, or values filtered by the code's own predicate), which covers a new value automatically, and of a hostile-input table, each row a different forged input through one filter.
 
 **Practical patterns:**
 
