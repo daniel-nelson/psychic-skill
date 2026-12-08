@@ -224,6 +224,8 @@ usually not useful, and every rewritten row pays the index-maintenance cost.
 
 ## Enum Types
 
+A column whose values are a fixed set the code checks against is a Postgres enum (`style:enum:place_styles:cottage,cabin,treehouse`), never `:string` plus a TypeScript union: `pnpm psy sync` generates `PlaceStylesEnum` and `PlaceStylesEnumValues` from the enum, and Postgres rejects any other value. Keep `varchar` for open values such as names or external IDs.
+
 ### Create Enum
 ```typescript
 await db.schema
