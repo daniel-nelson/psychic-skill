@@ -188,6 +188,8 @@ await place.undestroy()
 await Room.where({ place }).count() // 3
 ```
 
+The `undestroy()` cascade restores every soft-deleted `dependent: 'destroy'` record it reaches, not only the ones the parent's `destroy()` removed: a `Room` the host deleted before its `Place` was destroyed comes back with the place. `place.undestroy({ cascade: false })` restores the place alone.
+
 ## Querying Soft-Deleted Records
 
 The `@SoftDelete` decorator adds a default scope (`dream:SoftDelete`) that filters out records where `deletedAt` is not null. To include soft-deleted records, remove that scope by name — see [removing default scopes](models.md#removing-default-scopes) for what a blanket removal costs:
