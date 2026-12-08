@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.112.0 — 2026-12-08
+
+### Added
+
+- **`models.md`** — "Special Decorators": `@deco.JSON(shape)` declares a `json`/`jsonb` column's shape once on the model, and saves, `extractParams`, model-derived OpenAPI request bodies, serializers (plain `.attribute`) and the generated types all read it. The example stores a payment provider's webhook payload verbatim on `Booking.paymentWebhookPayload`, with a shape that names only the keys the app reads.
+- **`controllers.md`** — after the `requestBody` shorthand table: a `json`/`jsonb` column in `params` renders the shape its model declares with `@deco.JSON`, and `extractParams` answers a value that doesn't match it with a 400. Without the decorator the column renders as a bare object, so the shape is declared on the model, not in `requestBody`.
+- **`testing.md`** — spec files share one process and run in shuffled order: stub env and globals, spy, and turn on fake timers only in `beforeEach` or the example, never in `beforeAll` or at a file's top level, and leave other process-wide state, such as module-level variables, alone or put it back.
+- **`testing.md`** — the `toHaveValue` / `toNotHaveValue` matchers: a field's value equals a string or matches a RegExp. Both read only a field a user can see, so a hidden or missing field fails both.
+- **`soft-delete.md`** — "Cascading": the `undestroy()` cascade restores every soft-deleted `dependent: 'destroy'` record it reaches, including a `Room` the host deleted before its `Place` was destroyed; `place.undestroy({ cascade: false })` restores the place alone.
+- **`migrations.md`** — "Enum Types" opens with when to use one: a column whose values are a fixed set the code checks against is a Postgres enum (`style:enum:place_styles:cottage,cabin,treehouse`), never `:string` plus a TypeScript union. `varchar` is for open values such as names or external IDs.
+
+### Changed
+
+- **`testing.md`** — "Stubbing environment values in specs" and testing principle 5: a spec stubs an environment value with `vi.stubEnv` in `beforeEach` or the example, and the generated setup's `afterEach` calls `vi.unstubAllEnvs()` to end it. A direct `process.env` write, `AppEnv.setString` included, is never undone and leaks into later spec files. App code still reads config through `AppEnv`, and `AppEnv.isTest` / `.nodeEnv` are spied on rather than stubbing `NODE_ENV`, which Dream itself reads.
+- **`SKILL.md`** — Critical Rule 12: a `process.env` read is a variable nothing types or lists.
+- **`testing.md`** — the feature-spec setup starts the app and the in-process server once per process and opens each spec file's page in a fresh context of a shared browser. The checked matchers (`toCheck`, `toUncheck`, `toHaveChecked`, `toHaveUnchecked`) work on native and ARIA/Radix controls: checkboxes, switches and, except for `toUncheck`, radios.
+- **`models.md`**, **`controllers.md`** — `@deco.Encrypted`: `extractParams` accepts the shape the decorator declares (`string` without one), plus `null` when the backing encrypted column allows it, and checks a value against the whole shape, answering a mismatch with a 400; every save fails `declaredShape` on a mismatch. The property is typed by its own name (`DreamColumn<User, 'phone'>`), and the `houseRules` example declares an object shape on a `DreamColumn<Place, 'houseRules'>` property.
+- **`migrations.md`** — "JSON": a `json`/`jsonb` column carries no schema until its model declares one with `@deco.JSON`.
+- **`serializers.md`** — an explicit `openapi` option is required for a `json`/`jsonb` column only when its model declares no `@deco.JSON` shape; a `@deco.JSON` column takes plain `.attribute(name)`.
+- **`sti.md`**, **`controllers.md`** — "Virtual and encrypted attributes don't filter up to the base class": a child's `@deco.Encrypted` property registers on the child only, as a child's `@deco.Virtual` does, so naming it through `extractParams(Room, [...])` or `@OpenAPI(Room, ...)` type-checks but drops it at runtime; it is handled on the child class.
+- **`generators.md`** — "Nested resources MUST pass `--owning-model`": without it the controller scopes through the signed-in user instead of `this.currentPlace`, and the `currentPlace` loader in the nested `BaseController` is written by hand. The generated spec builds the parent from the signed-in user (`createPlace({ user })`); when the parent belongs to something else (a `Place` belongs to a `Host`), that setup is rebuilt through the real factories. The route-path argument is plural unless `--singular`.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.46.0, `@rvoh/psychic` 3.20.0, `@rvoh/psychic-spec-helpers` 3.8.x and `@rvoh/dream-spec-helpers` 2.6.0.
+
+### Removed
+
+- **`querying.md`** — "What each costs": the claim that a `Query<Place, any>` helper keeps Dream's incompatibility guards checked. Association names stay checked.
+- **`models.md`** — the enumerated list of `@deco.Virtual` shorthand type names; the nullable-array note (`['string', 'null']`) stays.
+- **`testing.md`** — the sentence that a `vi.mock` can be live on one route namespace and inert on another.
+
 ## 0.111.0 — 2026-12-04
 
 ### Changed
