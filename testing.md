@@ -47,6 +47,8 @@ pnpm fspec:visible                            # Feature specs (visible browser)
 
 **Never run `uspec` and `fspec` at the same time.** Each spec worker claims its own database from a test-database pool sized for one suite's workers, so two suites at once can exhaust it. It is fine to pass multiple file patterns to a single `pnpm uspec` or `pnpm fspec` invocation.
 
+**Spec files share one process and run in shuffled order**, so process-wide state a spec leaves behind fails whichever file runs next. Stub env and globals, spy, and turn on fake timers only in `beforeEach` or the example, never in `beforeAll` or at a file's top level; those are undone around every example. Leave other process-wide state, such as module-level variables, alone or put it back. Env values: [Stubbing environment values in specs](#stubbing-environment-values-in-specs).
+
 **Path filters match by prefix, not by directory.** vitest's positional path filters (including `pnpm fspec <path>`) match by prefix/substring against file paths, not real path-scoping — `pnpm fspec spec/features/host` also runs a sibling directory like `spec/features/host-verification/` (prefix collision). Check the reported file count rather than assuming a filter scoped the run to what its path implies.
 
 **Feature spec server management:** `pnpm fspec` automatically starts AND stops the frontend servers (client, admin, internal). Do NOT manually start them before running fspec — that will cause fspec to fail because it can't bind the ports.
@@ -551,8 +553,8 @@ await expect(page).toClickLink('View Details')     // Click an <a> tag with text
 await expect(page).toClickSelector('.submit-btn')  // Click element by CSS selector
 await expect(page).toFill('#email', 'a@b.com')    // Fill a text field
 await expect(page).toSelect('#country', 'us')     // Select an option from a dropdown
-await expect(page).toCheck('Terms of Service')     // Check a checkbox
-await expect(page).toUncheck('Send newsletter')    // Uncheck a checkbox
+await expect(page).toCheck('Terms of Service')     // Check a checkbox, radio or switch (native or ARIA/Radix)
+await expect(page).toUncheck('Send newsletter')    // Uncheck a checkbox or switch (native or ARIA/Radix)
 ```
 
 ### Expectation Matchers
@@ -567,8 +569,10 @@ await expect(page).toNotHaveSelector('.error-message')      // Page does not hav
 await expect(page).toHavePath('/dashboard')                 // Current path matches
 await expect(page).toHaveUrl('https://example.com/dash')   // Current full URL matches
 await expect(page).toHaveLink('Documentation')              // Page has a link with text
-await expect(page).toHaveChecked('Remember me')             // Checkbox with text is checked
-await expect(page).toHaveUnchecked('Opt out')               // Checkbox with text is unchecked
+await expect(page).toHaveChecked('Remember me')             // Checkbox, radio or switch (native or ARIA/Radix) is checked
+await expect(page).toHaveUnchecked('Opt out')               // Checkbox, radio or switch (native or ARIA/Radix) is unchecked
+await expect(page).toHaveValue('#name', 'Cozy Cabin')       // Visible field's value equals a string or matches a RegExp
+await expect(page).toNotHaveValue('#name', /cabin/i)        // Visible field's value neither equals nor matches
 await expect(page).toHaveSelected('#style', 'cabin')        // Option with value 'cabin' is selected
 await expect(page).toHaveUnselected('#style', 'tent')       // Option with value 'tent' is not selected
 ```
@@ -598,7 +602,7 @@ Contiguity holds between separate elements. A label and value inside one element
 
 `toNotHaveSelector` requires true DOM absence. A present-but-hidden element — one still in the DOM but invisible via CSS — **fails** `toNotHaveSelector`; only an element that's actually unmounted or never rendered passes it.
 
-The rest of the matcher set is presence/interaction-only: `toCheck`, `toClick`/`toClickButton`/`toClickLink`/`toClickSelector`, `toFill`, `toHaveChecked`, `toHaveLink`, `toHavePath`, `toHaveSelected`, `toHaveSelector`, `toHaveUnchecked`, `toHaveUnselected`, `toHaveUrl`, `toNotHaveSelector`, `toSelect`, `toUncheck` — none of these assert visibility directly. `toMatchTextContent`/`toNotMatchTextContent` are the exception: as covered above, they skip CSS-hidden text.
+The rest of the matcher set is presence/interaction-only: `toCheck`, `toClick`/`toClickButton`/`toClickLink`/`toClickSelector`, `toFill`, `toHaveChecked`, `toHaveLink`, `toHavePath`, `toHaveSelected`, `toHaveSelector`, `toHaveUnchecked`, `toHaveUnselected`, `toHaveUrl`, `toNotHaveSelector`, `toSelect`, `toUncheck` — none of these assert visibility directly. Two pairs are the exception: `toMatchTextContent`/`toNotMatchTextContent` skip CSS-hidden text, as covered above, and `toHaveValue`/`toNotHaveValue` read only a field a user can see, so a hidden or missing field fails both.
 
 To tell hidden-but-mounted from absent, pair the presence check with a text check scoped to the element. A booking confirmation banner toggled with an `invisible` class (`visibility: hidden`) instead of being unmounted stays in the DOM but shows no text:
 
@@ -693,28 +697,21 @@ OpenAPI request validation may reject invalid model params before model validati
 2. **Don't stub Dream internals** - Never mock `.find()`, `.create()`, `.loaded()`, etc. ([Critical Rule 5](SKILL.md#critical-rules) carries why)
 3. **In controller specs, use factories to create real models** - Let controllers leverage real Dream queries (never mocked). If a spec'd service/view-model fetches or transforms the data, you may mock it, but ensure its own spec covers the full variety of cases
 4. **Test soft deletes by testing behavior** - Verify record is hidden (normal query) AND still present when scopes are removed
-5. **Stub the environment through `AppEnv`, not `vi.stubEnv`** - app config is read through `AppEnv` ([Critical Rule 12](SKILL.md#critical-rules)), whose setters are name-typed to the app's union and restored explicitly, where `vi.stubEnv` is untyped and, in the generated app's default configuration, never restored — see [Stubbing environment values in specs](#stubbing-environment-values-in-specs)
+5. **Stub environment values with `vi.stubEnv` in `beforeEach` or the example** - app code still reads config through `AppEnv` ([Critical Rule 12](SKILL.md#critical-rules)) — see [Stubbing environment values in specs](#stubbing-environment-values-in-specs)
 
 ### Stubbing environment values in specs
 
-`AppEnv.string` / `.integer` / `.boolean` are single methods discriminated by their argument, so `vi.spyOn(AppEnv, 'string')` returns the stubbed value for *every* variable read anywhere under test — the spec passes, then breaks an unrelated one once a second `AppEnv` read appears downstream. Dream ships a typed setter for a named variable; capture and restore it yourself:
+`AppEnv.string` / `.integer` / `.boolean` are single methods discriminated by their argument, so `vi.spyOn(AppEnv, 'string')` returns the stubbed value for *every* variable read anywhere under test — the spec passes, then breaks an unrelated one once a second `AppEnv` read appears downstream. Stub the one variable instead; `AppEnv` reads `process.env` on every call, so it sees the stub:
 
 ```typescript
-let originalMapsApiKey: string | undefined
-
 beforeEach(() => {
-  originalMapsApiKey = AppEnv.string('BEARBNB_MAPS_API_KEY', { optional: true })
-  AppEnv.setString('BEARBNB_MAPS_API_KEY', 'test-maps-key')
-})
-
-afterEach(() => {
-  AppEnv.setString('BEARBNB_MAPS_API_KEY', originalMapsApiKey)
+  vi.stubEnv('BEARBNB_MAPS_API_KEY', 'test-maps-key')
 })
 ```
 
-The setter writes `process.env`, which nothing restores automatically — the generated app's vite configs set `restoreMocks: true` but not `unstubEnvs` — so the `afterEach` is required. A spy is restored for you.
+The generated setup's `afterEach` calls `vi.unstubAllEnvs()`, so the stub ends with the example. Set env values only this way: the setup never undoes a direct `process.env` write, `AppEnv.setString` included, so it leaks into later spec files.
 
-The derived getters (`AppEnv.isTest`, `.nodeEnv`, `.serviceRole`) have no setter, so spy on those: `vi.spyOn(AppEnv, 'isTest', 'get').mockReturnValue(false)`.
+`AppEnv.isTest`, `.nodeEnv` and the other environment getters read `NODE_ENV`, which Dream itself also reads, so spy on the getter rather than stubbing `NODE_ENV`: `vi.spyOn(AppEnv, 'isTest', 'get').mockReturnValue(false)`.
 
 ### Replacing a function a module exports
 
@@ -771,7 +768,7 @@ describe('Host creates a Place', () => {
 
 ### The API server runs in-process — stub the backend boundary directly
 
-Feature specs start the `PsychicServer` inside the same Vitest worker as the spec (the generated `spec/features/setup/hooks.ts` calls `server.start(...)` in `beforeAll`, then launches the browser). The browser talks to that server over `localhost:<port>`, but the server runs the *same module instances* the spec can see. So `vi.spyOn(SomeService, 'method')` on backend modules intercepts server-side code that runs while the browser drives the front end — exactly as in a unit or controller spec. There's no separate process and no IPC barrier. `vi.mock` is the exception: it is inert on everything the setup file's static import loaded ([why](#replacing-a-function-a-module-exports)), so you spy on the runtime object instead. A controller only the boot-time loader reaches loads later and does get mocked, which is why the same `vi.mock` can be live on one route namespace and inert on another.
+Feature specs start the `PsychicServer` inside the same Vitest worker as the spec (the generated `spec/features/setup/hooks.ts` starts the app and server once per process in `beforeAll`, then opens each spec file's page in a fresh context of a shared browser). The browser talks to that server over `localhost:<port>`, but the server runs the *same module instances* the spec can see. So `vi.spyOn(SomeService, 'method')` on backend modules intercepts server-side code that runs while the browser drives the front end — exactly as in a unit or controller spec. There's no separate process and no IPC barrier. `vi.mock` is the exception: it is inert on everything the setup file's static import loaded ([why](#replacing-a-function-a-module-exports)), so you spy on the runtime object instead.
 
 This matters because a common (wrong) assumption is "a feature spec runs a real server I can't reach into, so I must use a live API key or record HTTP." Not so. To make a feature spec deterministic and offline, stub the backend boundary — an external API gateway, the clock, a third-party client — with `vi.spyOn` in the feature spec, the same way you would anywhere else. Reserve HTTP recording (Polly) for cases where you genuinely want to exercise the real client code path.
 
@@ -779,7 +776,7 @@ For a spy shared across specs (a `let` assigned in `beforeEach`, restored in `af
 
 ### Running a real external service: wrap the command, don't touch the harness
 
-Occasionally a feature spec needs a real external dependency running rather than a stub — most often an emulator the front end and API both talk to (e.g. a Firebase Auth emulator). The harness assumes any such dependency is already listening: `globalSetup` launches the front-end dev servers (`PsychicDevtools.launchDevServer`), then `hooks.ts` `beforeAll` starts the in-process `PsychicServer` and the browser. None of that starts external services, and all of it may depend on them being up.
+Occasionally a feature spec needs a real external dependency running rather than a stub — most often an emulator the front end and API both talk to (e.g. a Firebase Auth emulator). The harness assumes any such dependency is already listening: `globalSetup` launches the front-end dev servers (`PsychicDevtools.launchDevServer`), then the first spec file's `hooks.ts` `beforeAll` starts the in-process `PsychicServer` and the shared browser. None of that starts external services, and all of it may depend on them being up.
 
 Supply the service from outside the harness by wrapping the existing spec command with the service's own runner, rather than editing `globalSetup` / `hooks.ts`. Prefer an `exec`-style launcher — one that starts the service, runs the wrapped command to completion, then tears it down — over a long-running "start" command, so each run owns a fresh instance and nothing leaks between runs:
 
