@@ -818,12 +818,10 @@ public phone: DreamColumn<User, 'phone'>
 // JSON - a json/jsonb column's shape, declared once on the model. Saves, extractParams,
 // model-derived OpenAPI request bodies, serializers (plain .attribute) and the
 // generated types all read it. This column stores a payment provider's webhook payload
-// verbatim, so the shape names only the keys the app reads.
-@deco.JSON({
-  type: 'object',
-  properties: { chargeId: 'string', status: { type: 'string', enum: ['succeeded', 'failed'] } },
-  required: ['chargeId', 'status'],
-})
+// verbatim, so the shape names only the keys the app reads and pins nothing else: an
+// object takes keys it doesn't declare, but every save fails `declaredShape` on a
+// missing `required` key or a value outside an `enum`.
+@deco.JSON({ type: 'object', properties: { chargeId: 'string', status: 'string' } })
 public paymentWebhookPayload: DreamColumn<Booking, 'paymentWebhookPayload'>
 
 // Virtual — accepted by create(), update(), and extractParams() but not stored directly in DB.
