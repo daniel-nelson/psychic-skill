@@ -758,14 +758,13 @@ public position: DreamColumn<Room, 'position'>
 
 // Encrypted - auto encrypt/decrypt
 @deco.Encrypted()
-public phone: DreamColumn<User, 'encryptedPhone'>
+public phone: DreamColumn<User, 'phone'>
 // DB column is 'encrypted_phone', model property is 'phone'
 // extractParams and model-derived OpenAPI request bodies use the public property
-// name (`phone`), not the encrypted DB column name. The accepted type is string
-// or string | null depending on whether the backing encrypted column is nullable,
-// unless the decorator declares an `openapi` shape (see `:encrypted` below);
-// extractParams enforces that type in TypeScript; at runtime it checks the
-// top-level type only, not an object shape's properties.
+// name (`phone`), not the encrypted DB column name. The accepted type is the shape
+// the decorator declares (`string` without one; see `:encrypted` below), plus `null`
+// when the backing encrypted column allows it. A value that doesn't match the whole
+// shape is a 400 from extractParams and fails every save's `declaredShape` validation.
 //
 // Column encryption is a Dream-app config in conf/dream.ts, distinct from the cookie
 // encryption config in conf/app.ts (see controllers.md "Cookie Encryption"). The
@@ -808,13 +807,11 @@ public phone: DreamColumn<User, 'encryptedPhone'>
 // ciphertext is opaque, so none of that survives; what's left is a value you can only
 // read whole. The encrypted column carries structured content directly — Dream
 // JSON-serializes the value on write and parses it on read, so the plaintext property
-// round-trips objects and arrays as-is, with no model-layer parse/stringify. The
-// generated declaration types the plaintext property from its `text` backing column
-// (`DreamColumn<Place, 'encryptedHouseRules'>`, i.e. `string | null`), so widen it by
-// hand and declare the same shape on the decorator — without `openapi`, Psychic casts
-// the param and documents the property as a string:
-//   @deco.Encrypted({ openapi: { type: ['object', 'null'], properties: { petsAllowed: 'boolean' } } })
-//   public houseRules: HouseRules | null
+// round-trips objects and arrays as-is, with no model-layer parse/stringify. Declare
+// the value's shape on the decorator — without `openapi` the property's shape is a
+// string, so saving an object fails `declaredShape`:
+//   @deco.Encrypted({ openapi: { type: 'object', properties: { petsAllowed: 'boolean' } } })
+//   public houseRules: DreamColumn<Place, 'houseRules'>
 // So the decision is whether the data warrants encryption at all: if it does,
 // `:encrypted`; if not, it stays `jsonb` and keeps its query ergonomics.
 
@@ -848,10 +845,7 @@ public set pounds(pounds: DreamColumn<Place, 'grams'>) {
   this.setAttribute('grams', pounds === null ? null : pounds * GRAMS_PER_POUND)
 }
 
-// Virtual shorthand types: 'boolean', 'date-time', 'date', 'integer', 'null', 'number',
-// 'string', 'decimal', 'json', and array variants: 'boolean[]', 'date-time[]',
-// 'date[]', 'decimal[]', 'integer[]', 'number[]', 'string[]'
-// Use arrays for nullable: ['string', 'null']
+// A nullable Virtual type is an array: ['string', 'null']
 //
 // Virtual getters and setters MUST be synchronous. Dream reads the getter as a
 // plain attribute, not as a Promise. An async getter returns a Promise instead
