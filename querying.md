@@ -564,7 +564,7 @@ function applyFilters(query: Query<Place, any>, params: FilterParams): Query<Pla
 }
 ```
 
-**What each costs:** The `typeof query` cast keeps full checking — the joined-column `where` is chained before the cast, so it is validated against the join. A `Query<Place, any>` helper gives up `where` checking entirely: column names and values, base or joined, compile unchecked. Association names and the incompatibility guards stay checked in both, and runtime behavior is unchanged.
+**What each costs:** The `typeof query` cast keeps full checking — the joined-column `where` is chained before the cast, so it is validated against the join. A `Query<Place, any>` helper gives up `where` checking entirely: column names and values, base or joined, compile unchecked. Association names stay checked in both, and runtime behavior is unchanged.
 
 ## What To Reach For First
 
