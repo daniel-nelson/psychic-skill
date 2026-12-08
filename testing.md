@@ -47,7 +47,7 @@ pnpm fspec:visible                            # Feature specs (visible browser)
 
 **Never run `uspec` and `fspec` at the same time.** Each spec worker claims its own database from a test-database pool sized for one suite's workers, so two suites at once can exhaust it. It is fine to pass multiple file patterns to a single `pnpm uspec` or `pnpm fspec` invocation.
 
-**Spec files share one process and run in shuffled order**, so process-wide state a spec leaves behind fails whichever file runs next. Stub env and globals, spy, and turn on fake timers only in `beforeEach` or the example, never in `beforeAll` or at a file's top level; those are undone around every example. Leave other process-wide state, such as module-level variables, alone or put it back. Env values: [Stubbing environment values in specs](#stubbing-environment-values-in-specs).
+**Spec files share one process and run in shuffled order**, so process-wide state a spec leaves behind fails whichever file runs next. Stub env and globals, spy, and turn on fake timers only in `beforeEach` or the example, never in `beforeAll` or at a file's top level; those are undone around every example once the spec setup has the `afterEach` in [Stubbing environment values in specs](#stubbing-environment-values-in-specs). Leave other process-wide state, such as module-level variables, alone or put it back.
 
 **Path filters match by prefix, not by directory.** vitest's positional path filters (including `pnpm fspec <path>`) match by prefix/substring against file paths, not real path-scoping — `pnpm fspec spec/features/host` also runs a sibling directory like `spec/features/host-verification/` (prefix collision). Check the reported file count rather than assuming a filter scoped the run to what its path implies.
 
@@ -709,7 +709,7 @@ beforeEach(() => {
 })
 ```
 
-The generated setup's `afterEach` calls `vi.unstubAllEnvs()`, so the stub ends with the example. Set env values only this way: the setup never undoes a direct `process.env` write, `AppEnv.setString` included, so it leaks into later spec files.
+The generated `spec/unit/setup/hooks.ts` and `spec/features/setup/hooks.ts` end with `afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers() })`, so the stub ends with the example; if the app's setup files lack it, add it. Set env values only with `vi.stubEnv`: the setup never undoes a direct `process.env` write, `AppEnv.setString` included, so it leaks into later spec files.
 
 `AppEnv.isTest`, `.nodeEnv` and the other environment getters read `NODE_ENV`, which Dream itself also reads, so spy on the getter rather than stubbing `NODE_ENV`: `vi.spyOn(AppEnv, 'isTest', 'get').mockReturnValue(false)`.
 
