@@ -818,6 +818,17 @@ public phone: DreamColumn<User, 'encryptedPhone'>
 // So the decision is whether the data warrants encryption at all: if it does,
 // `:encrypted`; if not, it stays `jsonb` and keeps its query ergonomics.
 
+// JSON - a json/jsonb column's shape, declared once on the model. Saves, extractParams,
+// model-derived OpenAPI request bodies, serializers (plain .attribute) and the
+// generated types all read it. This column stores a payment provider's webhook payload
+// verbatim, so the shape names only the keys the app reads.
+@deco.JSON({
+  type: 'object',
+  properties: { chargeId: 'string', status: { type: 'string', enum: ['succeeded', 'failed'] } },
+  required: ['chargeId', 'status'],
+})
+public paymentWebhookPayload: DreamColumn<Booking, 'paymentWebhookPayload'>
+
 // Virtual — accepted by create(), update(), and extractParams() but not stored directly in DB.
 // Use getter/setter pairs to transform between the virtual and the actual DB column.
 // Decorator goes on whichever accessor is declared first.

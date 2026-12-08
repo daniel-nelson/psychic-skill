@@ -81,7 +81,8 @@ Options:
 // Decimal precision
 .attribute('price', { precision: 2 })
 
-// Explicit OpenAPI type — required for json/jsonb columns and plain getters
+// Explicit OpenAPI type — required for plain getters and for a json/jsonb column whose
+// model declares no @deco.JSON shape; a @deco.JSON column takes plain .attribute(name)
 .attribute('computed', { openapi: 'string' })
 .attribute('data', { openapi: { type: 'object', properties: { key: { type: 'string' } } } })
 

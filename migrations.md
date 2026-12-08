@@ -157,7 +157,7 @@ Step 3 must happen before step 4. `db:migrate` runs migrations then sync (under 
 
 ### JSON
 
-Reaching for `json` or `jsonb` should be a stop-and-reconsider moment, not a default. These column types carry no schema, so Dream's column-type inference, validation surface, and Psychic's model-derived OpenAPI request/response shapes all short-circuit at that field — the column becomes an untyped blob from the framework's perspective, and every consumer has to re-derive the shape by hand.
+Reaching for `json` or `jsonb` should be a stop-and-reconsider moment, not a default. These column types carry no schema until the model declares one with [`@deco.JSON`](models.md#special-decorators); without it, Dream's column-type inference, validation surface, and Psychic's model-derived OpenAPI request/response shapes all short-circuit at that field — the column becomes an untyped blob from the framework's perspective, and every consumer has to re-derive the shape by hand.
 
 Reach for `jsonb` only when the data is genuinely schemaless or polymorphic in a way no relational shape captures — third-party webhook payloads stored verbatim, opaque per-tenant configuration, audit snapshots — and write down in the migration *why* the relational alternative was rejected.
 
