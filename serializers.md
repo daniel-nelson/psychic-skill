@@ -447,7 +447,7 @@ The action is then `@OpenAPI(PlaceWithNearbySerializer, { status: 200 })` over `
 // Place.ts — a declared property, not a column (columns stay bare — see models.md)
 public availabilitySummary: PlaceAvailabilitySummaryView | null = null
 
-// PlaceSerializer.ts — `serializer` is required for a non-Dream, non-ViewModel value
+// PlaceSerializer.ts — not an association, so `serializer` (or a view model's `viewModelClass`) is required
 .rendersOne('availabilitySummary', { serializer: PlaceAvailabilitySummaryViewSerializer, optional: true })
 
 // PlacesController.ts
