@@ -115,9 +115,9 @@ Use a `delay` when:
 
 ### Debounce with jobId
 
-`delay` carries an optional `jobId`, which gives debounce behavior. If a job with the same `jobId` is already queued with a delay, re-backgrounding with that `jobId` overwrites the previous job but resets the delay timer from the current time. This reduces duplicate work when events fire in quick succession.
+`delay` carries an optional `jobId`, which gives debounce behavior. While a job with the same `jobId` is waiting out its delay, re-backgrounding replaces it, discarding the earlier call's arguments, and restarts the delay from the current time. The exception is the last second of the delay: a call then leaves the pending job to run and queues a second one. There is no maximum wait: calls that keep arriving closer together than the delay minus one second postpone the job indefinitely, so work that must run within a limit needs its own stored first-owed time.
 
-Debounce guarantees the job runs at least once, at or after the moment it was last scheduled. It is for collapsing repeated expensive work when events fire in quick succession, not for guaranteeing the work happens only once. Re-arming the same `jobId` from inside the job's own running handler is safe.
+Debounce guarantees the job runs at least once, at or after the moment it was last scheduled. It is for collapsing repeated expensive work when events fire in quick succession, not for guaranteeing the work happens only once, so write the handler to read current state and tolerate a second run. Re-arming the same `jobId` from inside the job's own running handler is safe.
 
 The debounce delay must be at least 3 seconds; a shorter one throws.
 
