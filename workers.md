@@ -883,7 +883,9 @@ Their product bounds one workstream's jobs in flight; a worker process runs ever
 
 ### Choosing a Redis for jobs
 
-A job lives only in Redis until a worker finishes it, so the jobs Redis must keep every write it acknowledges. Recommend a Redis-compatible store that persists each write before acknowledging it, such as Amazon MemoryDB: it stores each successful write in a Multi-AZ transaction log before replying, and acknowledged writes survive a primary failover. Its Valkey engine meets Psychic's Redis 7.2.0 floor. A conventional Redis or Valkey acknowledges first: with AOF on `appendfsync everysec` a crash loses up to the last second of writes, and a failover to an asynchronous replica loses what had not replicated. Each lost write is a job whose `queue.add()` resolved but that never runs, or a finished job that runs again.
+A job lives only in Redis until a worker finishes it, so the jobs Redis must keep every write it acknowledges. Recommend a Redis-compatible store that persists each write before acknowledging it, such as Amazon MemoryDB: it stores each successful write in a Multi-AZ transaction log before replying, and acknowledged writes survive a primary failover. Choose its Valkey engine, which meets Psychic's Redis 7.2.0 floor. On a conventional Redis or Valkey, the default AOF setting `appendfsync everysec` can lose up to the last second of acknowledged writes on a crash, and on any fsync setting a failover to an asynchronous replica loses writes that had not replicated. Each lost write is a job whose `queue.add()` resolved but that never runs, or a finished job that runs again.
+
+MemoryDB runs in cluster mode, so build both `defaultQueueConnection` and `defaultWorkerConnection` as an ioredis `Cluster`, as the scaffold's production branch in `conf/initializers/workers.ts` does. Psychic hash-tags queue names only for a `Cluster`; a standalone `new Redis` like the examples on this page fails BullMQ's multi-key commands against MemoryDB with `CROSSSLOT`, so jobs can be neither enqueued nor processed.
 
 ### Redis TLS
 

@@ -4,7 +4,7 @@
 
 ### Added
 
-- **`workers.md`** — "Choosing a Redis for jobs": run workers against a Redis-compatible store that persists each write before acknowledging it, such as Amazon MemoryDB, whose Multi-AZ transaction log keeps acknowledged writes across a primary failover. A conventional Redis or Valkey can lose recently acknowledged jobs on a crash or failover.
+- **`workers.md`** — "Choosing a Redis for jobs": run workers against a Redis-compatible store that persists each write before acknowledging it, such as Amazon MemoryDB on its Valkey engine, whose Multi-AZ transaction log keeps acknowledged writes across a primary failover. On the default `appendfsync everysec` a conventional Redis or Valkey can lose up to the last second of acknowledged writes on a crash, and on any fsync setting a failover to an asynchronous replica loses writes that had not replicated. MemoryDB runs in cluster mode, so build both the queue and worker connections as an ioredis `Cluster`, the only connection Psychic hash-tags queue names for.
 
 ## 0.113.0 — 2026-12-08
 
