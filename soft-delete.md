@@ -125,6 +125,19 @@ Query-level undestroy is also available — it removes the soft-delete scope its
 await Place.where({ id }).undestroy()
 ```
 
+To restore a record by its natural key, or create it when there is none, pass `undestroy: true` to `updateOrCreateBy` or `findOrCreateBy`:
+
+```typescript
+const place = await Place.updateOrCreateBy(
+  { slug: 'cozy-cabin' },
+  { with: { name: 'Cozy Cabin' }, undestroy: true }
+)
+```
+
+A live match always wins; with none, the most recently deleted match is restored as `undestroy()` does it, cascade included. `updateOrCreateBy` then saves `with` onto it, while `findOrCreateBy` returns it with its old values and ignores `createWith`.
+
+Use these two even where requests may race. `createOrFindBy` and `createOrUpdateBy` take the option too, but restore only when their insert collides. Under the [partial unique index](#natural-key-unique-indexes) a soft-deleted row never collides, so they silently create a second record and leave the old one deleted. That index also covers the race: the losing insert fails with a unique violation instead of adding a duplicate.
+
 ### Permanent delete (reallyDestroy)
 
 To permanently remove the row from the database:

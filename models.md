@@ -1123,6 +1123,8 @@ const guest = await Guest.updateOrCreateBy(
 
 Without a real unique index on the lookup attribute(s), `createOrFindBy`/`createOrUpdateBy` can silently insert duplicate rows — they only detect an existing record via a uniqueness violation on the insert, and have no lookup attributes indexed to violate.
 
+On a `@SoftDelete()` model, `undestroy: true` restores a deleted match instead of creating a new record. Use it with the two find-first methods, even where requests may race: see [Restore](soft-delete.md#restore-undestroy).
+
 ## Transactions
 
 Start a transaction with `ApplicationModel.transaction(async (txn) => { ... })`. If the callback throws, the entire transaction rolls back.
