@@ -136,7 +136,7 @@ const place = await Place.updateOrCreateBy(
 
 A live match always wins; with none, the most recently deleted match is restored as `undestroy()` does it, cascade included. `updateOrCreateBy` then saves `with` onto it, while `findOrCreateBy` returns it with its old values and ignores `createWith`.
 
-Use these two even where requests may race. `createOrFindBy` and `createOrUpdateBy` take the option too, but restore only when their insert collides. Under the [partial unique index](#natural-key-unique-indexes) a soft-deleted row never collides, so they silently create a second record and leave the old one deleted. That index also covers the race: the losing insert fails with a unique violation instead of adding a duplicate.
+Use these two even where requests may race. `createOrFindBy` and `createOrUpdateBy` take the option too, but restore only when their insert collides. Under the [partial unique index](#natural-key-unique-indexes) a soft-deleted row never collides, so they silently create a second record and leave the old one deleted. That index also covers the race: the losing insert fails with a unique violation, a `500` unless [caught](controllers.md#409-from-a-database-constraint), instead of adding a duplicate.
 
 ### Permanent delete (reallyDestroy)
 

@@ -974,6 +974,7 @@ import { WorkerTestUtils } from '@rvoh/psychic-workers/utils'
 
 beforeEach(async () => {
   PsychicAppWorkers.getOrFail().set('testInvocation', 'manual')
+  await WorkerTestUtils.clean()
 })
 
 afterEach(async () => {
@@ -983,7 +984,7 @@ afterEach(async () => {
 it('processes the job', async () => {
   await IntercomSyncService.syncHost(host)  // Queued only, not executed
 
-  await WorkerTestUtils.work()              // Process all queued jobs
+  await WorkerTestUtils.workScheduled()     // Run the delayed job; work() runs only undelayed ones
 
   // Assert on side effects after jobs have run
 })
