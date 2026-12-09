@@ -528,6 +528,9 @@ Set up the negative spec so the principal is fully authenticated and authorized 
 expect(result).toMatchDreamModels([bedroom, kitchen])  // Same class + primary key per model, order-insensitive
 expect(result).toMatchDreamModel(bedroom)              // Single model
 
+// Date/time values: toEqualCalendarDate, toEqualClockTime, toEqualClockTimeTz, toEqualDateTime
+expect(booking.startsOn).toEqualCalendarDate(startsOn)
+
 // Standard vitest matchers
 expect(body).toEqual(expect.objectContaining({ id: place.id }))
 expect(body.results).toHaveLength(1)
@@ -537,6 +540,8 @@ expect(place.name).toEqual('Expected Name')
 `toMatchDreamModels` sorts both the received and the expected list by each model's comparison key, then requires every pair to have the same class and primary key, so the assertion passes regardless of the order the query returned the rows in. That is exactly what you want for a query whose order you don't control — `expect(rooms).toMatchDreamModels([bedroom, kitchen])` holds whether the rows come back `[bedroom, kitchen]` or `[kitchen, bedroom]`. Duplicates count: `[bedroom, bedroom]` does not match `[bedroom, kitchen]`.
 
 Do **not** reach for an order-sensitive assertion (`toEqual`, indexing `results[0]`, `.map(r => r.id)` against a fixed list) on a query that declares no order. A Dream query without an `order` — `.all()`, an unordered `associationQuery(...).all()`, a `pluck` — carries no SQL `ORDER BY`, so Postgres may return the rows in any order; the row sequence you happen to observe is not a guarantee and an assertion that depends on it is a latent flake. When order is part of what you're testing, make it explicit in the query — `.order({ name: 'asc' })`, an association `order` option, or sorting the results before the assertion — and only then assert the sequence.
+
+Compare a date/time value with the matcher for its class, never `toEqual`, which can fail on equal values because it compares private fields. Saving or comparing a `CalendarDate`, `ClockTime`, or `ClockTimeTz` caches a string on that instance, so the reloaded value no longer deep-equals the one you saved; the failure says "Compared values serialize to the same structure". For a `DateTime`, `toEqual` also compares the zone, and a reloaded one is always UTC; `toEqualDateTime` compares the instant.
 
 ## Feature Spec Matchers
 
