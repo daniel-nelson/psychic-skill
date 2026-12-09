@@ -881,6 +881,10 @@ The two worker options:
 
 Their product bounds one workstream's jobs in flight; a worker process runs every workstream it builds, so size the sum against the database pool. CPU parallelism comes from running more worker processes.
 
+### Choosing a Redis for jobs
+
+A job lives only in Redis until a worker finishes it, so the jobs Redis must keep every write it acknowledges. Recommend a Redis-compatible store that persists each write before acknowledging it, such as Amazon MemoryDB: it stores each successful write in a Multi-AZ transaction log before replying, and acknowledged writes survive a primary failover. Its Valkey engine meets Psychic's Redis 7.2.0 floor. A conventional Redis or Valkey acknowledges first: with AOF on `appendfsync everysec` a crash loses up to the last second of writes, and a failover to an asynchronous replica loses what had not replicated. Each lost write is a job whose `queue.add()` resolved but that never runs, or a finished job that runs again.
+
 ### Redis TLS
 
 Pass `tls: {}` (or a full `tls.ConnectionOptions` object) to the `ioredis` constructor in both `defaultQueueConnection` and `defaultWorkerConnection` to opt into TLS:
