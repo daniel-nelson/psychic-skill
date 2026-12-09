@@ -47,6 +47,8 @@ pnpm fspec:visible                            # Feature specs (visible browser)
 
 **Never run `uspec` and `fspec` at the same time.** Each spec worker claims its own database from a test-database pool sized for one suite's workers, so two suites at once can exhaust it. It is fine to pass multiple file patterns to a single `pnpm uspec` or `pnpm fspec` invocation.
 
+**With several database connections, tell their test databases apart with a word, never a trailing number**: `bearbnb_test` and `bearbnb_reporting_test`, not `bearbnb_test_2`. Migrating a connection recreates its pool as numbered copies of its test database (`bearbnb_test_2` and up), silently dropping any database that already has one of those names.
+
 **Spec files share one process and run in shuffled order**, so process-wide state a spec leaves behind fails whichever file runs next. Stub env and globals, spy, and turn on fake timers only in `beforeEach` or the example, never in `beforeAll` or at a file's top level; those are undone around every example once the spec setup has the `afterEach` in [Stubbing environment values in specs](#stubbing-environment-values-in-specs). Leave other process-wide state, such as module-level variables, alone or put it back.
 
 **Path filters match by prefix, not by directory.** vitest's positional path filters (including `pnpm fspec <path>`) match by prefix/substring against file paths, not real path-scoping — `pnpm fspec spec/features/host` also runs a sibling directory like `spec/features/host-verification/` (prefix collision). Check the reported file count rather than assuming a filter scoped the run to what its path implies.
