@@ -946,6 +946,24 @@ By default, backgrounded methods execute immediately and synchronously in tests 
 await IntercomSyncService.syncHost(host)
 ```
 
+The whole `delay` is ignored, `jobId` included, so a [debounced](#debounce-with-jobid) method runs once per call: a spec that calls it twice and expects one run fails. Spec the debounce by asserting what reaches `backgroundWith`:
+
+```typescript
+it('debounces the sync per host', async () => {
+  const spy = vi.spyOn(IntercomSyncService, 'backgroundWith').mockResolvedValue(undefined)
+
+  await IntercomSyncService.syncHost(host)
+
+  expect(spy).toHaveBeenCalledWith(
+    { delay: { minutes: 2, jobId: `intercom-sync-host-${host.id}` } },
+    '_syncHost',
+    host.id
+  )
+})
+```
+
+Only a spec of the collapsing itself needs manual mode, with a running Redis and `WorkerTestUtils.workScheduled()` to run the delayed job.
+
 ### Manual Mode
 
 For tests that need to verify queuing behavior or test timing, switch to manual invocation:
