@@ -93,7 +93,7 @@ Options:
 .attribute('status', { default: 'pending' })
 ```
 
-**Important**: For `@deco.Virtual()` columns, use plain `.attribute('name')` without an `openapi` type - the type is inferred from the Virtual decorator.
+**Important**: For `@deco.Virtual(...)` columns, use plain `.attribute('name')` without an `openapi` type - the type is inferred from the Virtual decorator.
 
 ### .customAttribute(name, fn, options)
 

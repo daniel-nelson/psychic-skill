@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.113.0 — 2026-12-08
+
+### Changed
+
+- **`models.md`** — "Special Decorators": the `@deco.JSON` example on `Booking.paymentWebhookPayload` spells the payload's keys as the provider sends them (`charge_id`), because keys inside a json value read back as stored and only the column name camelizes.
+- **`migrations.md`** — "Raw Kysely Data Queries in Migrations": a migration's `db` camelCases result column names, including a `sql` template's, while keys inside a json/jsonb value come back as stored.
+- **`SKILL.md`**, **`generators.md`**, **`serializers.md`** — Critical Rule 10, "When to run `pnpm psy sync`" and the `.attribute` note write the decorator as `@deco.Virtual(...)`, a call that takes a shape.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.47.0.
+
 ## 0.112.0 — 2026-12-08
 
 ### Added
