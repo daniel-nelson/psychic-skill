@@ -820,8 +820,9 @@ public phone: DreamColumn<User, 'phone'>
 // generated types all read it. This column stores a payment provider's webhook payload
 // verbatim, so the shape names only the keys the app reads and pins nothing else: an
 // object takes keys it doesn't declare, but every save fails `declaredShape` on a
-// missing `required` key or a value outside an `enum`.
-@deco.JSON({ type: 'object', properties: { chargeId: 'string', status: 'string' } })
+// missing `required` key or a value outside an `enum`. Keys inside the value read back
+// as stored — only the column name camelizes — so spell them as the provider does.
+@deco.JSON({ type: 'object', properties: { charge_id: 'string', status: 'string' } })
 public paymentWebhookPayload: DreamColumn<Booking, 'paymentWebhookPayload'>
 
 // Virtual — accepted by create(), update(), and extractParams() but not stored directly in DB.

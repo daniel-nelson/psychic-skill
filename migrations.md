@@ -357,7 +357,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 
 ## Raw Kysely Data Queries in Migrations
 
-A migration's `db` handle is the same Kysely instance Dream builds everywhere else, with `CamelCasePlugin` applied: builder identifiers are snake-cased on the way out, and every result key is camelCased on the way back, unconditionally ([SKILL.md — Naming Conventions](SKILL.md#naming-conventions)). The rest of a migration file — DDL, `DreamMigrationHelpers` calls — is snake_case, but rows are not: select `host_id` and the value is at `row.hostId`, while `row.host_id` is `undefined` and `Kysely<any>` won't flag it. Write builder identifiers in camelCase so they match the keys you read back:
+A migration's `db` handle is the same Kysely instance Dream builds everywhere else, with `CamelCasePlugin` applied: builder identifiers are snake-cased on the way out, and result column names are camelCased on the way back ([SKILL.md — Naming Conventions](SKILL.md#naming-conventions)), while keys inside a json/jsonb value come back as stored. The rest of a migration file — DDL, `DreamMigrationHelpers` calls — is snake_case, but rows are not: select `host_id` and the value is at `row.hostId`, while `row.host_id` is `undefined` and `Kysely<any>` won't flag it. Write builder identifiers in camelCase so they match the keys you read back:
 
 ```typescript
 export async function up(db: Kysely<any>): Promise<void> {
@@ -376,7 +376,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 }
 ```
 
-A `sql` tagged template is the one exception: its text reaches Postgres verbatim, so it names the real snake_case columns — but its rows still come back camelCased, and `sql<T>` checks nothing, so type it camelCase; a snake_case `T` compiles and every underscored key reads `undefined`.
+A `sql` tagged template is the one exception: its text reaches Postgres verbatim, so it names the real snake_case columns — but its column names still come back camelCased, and `sql<T>` checks nothing, so type them camelCase; a snake_case `T` compiles and every underscored column reads `undefined`.
 
 ## Foreign Keys
 
