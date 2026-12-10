@@ -13,8 +13,11 @@
 
 - **`workers.md`** — "Debounce with jobId": re-backgrounding discards the earlier call's arguments, a call in the last second of the delay queues a second job, and there is no maximum wait, so calls that keep arriving can postpone the job indefinitely. Write the handler to read current state and tolerate a second run. "Priority Levels": on BullMQ Pro, a job with a `workstream` or `groupId` carries its priority as `group.priority` alone, which orders it among the jobs of its own group, not against other groups. "Manual Mode": the example calls `WorkerTestUtils.clean()` in its `beforeEach`, so jobs left by an earlier run don't run too, and `workScheduled()` for its delayed job, which `work()` never runs.
 - **`serializers.md`** — "Rendering an async-computed shape on the model": `rendersOne` / `rendersMany` on a property that is not an association requires a `serializer`, or a `viewModelClass` for a view model.
-- **`sti.md`**, **`i18n.md`** — the `RoomBedroomForGuestsSerializer` examples pass the child class, `.rendersMany<Bedroom>('bedTypes', ...)`, which a property declared on the child needs to type-check.
-- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.50.0, `@rvoh/psychic` 3.20.1 and `@rvoh/psychic-workers` 2.10.2.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.50.3, `@rvoh/psychic` 3.20.2 and `@rvoh/psychic-workers` 2.10.2.
+
+### Removed
+
+- **`serializers.md`** — the section requiring a type argument on `rendersOne`, `rendersMany` and `delegatedAttribute` for a property declared on an STI child. They accept the child's own properties as `.attribute` does: `.rendersMany('bedTypes', { serializer: BedTypeSerializer })`.
 
 ## 0.114.0 — 2026-12-09
 

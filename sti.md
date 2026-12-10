@@ -319,7 +319,7 @@ export const RoomBedroomForGuestsSerializer = (
   passthrough: { locale: LocalesEnum }
 ) =>
   RoomForGuestsSerializer(Bedroom, bedroom, passthrough)
-    .rendersMany<Bedroom>('bedTypes', { serializer: BedTypeSerializer })
+    .rendersMany('bedTypes', { serializer: BedTypeSerializer })
 ```
 
 ### Hand-adding a new base-serializer variant (e.g. `forGuests`)

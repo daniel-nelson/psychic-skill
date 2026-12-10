@@ -493,27 +493,6 @@ export const RoomBedroomSerializer = (bedroom: Bedroom) =>
     .attribute('bedTypes')  // Bedroom-specific field
 ```
 
-### Generic Parameter on `rendersOne`, `rendersMany`, and `delegatedAttribute`
-
-When an STI child serializer calls `rendersOne`, `rendersMany`, or `delegatedAttribute` on a property the **child** declares, pass the child class as a generic: these three resolve names against the class type the base serializer hands `DreamSerializer` (`typeof Room`), so a child-only property isn't found without it. Associations are always declared on the base and need none.
-
-`.attribute` resolves names against the record's own type, and `.customAttribute` doesn't do type inference, so neither needs this.
-
-```typescript
-// CORRECT — pass <Bedroom> so rendersMany can resolve the Bedroom-only `bedTypes`
-export const RoomBedroomForGuestsSerializer = (bedroom: Bedroom, passthrough: { locale: LocalesEnum }) =>
-  RoomForGuestsSerializer(Bedroom, bedroom, passthrough)
-    .rendersMany<Bedroom>('bedTypes', { serializer: BedTypeSerializer })
-
-// CORRECT — pass <Bathroom> for rendersOne
-export const RoomBathroomForGuestsSerializer = (bathroom: Bathroom, passthrough: { locale: LocalesEnum }) =>
-  RoomForGuestsSerializer(Bathroom, bathroom, passthrough)
-    .rendersOne<Bathroom>('bathOrShowerStyle', { serializer: BathOrShowerStyleSerializer })
-
-// WRONG — omitting the generic causes type errors
-  .rendersMany('bedTypes', { serializer: BedTypeSerializer })
-```
-
 ## preloadFor Integration
 
 **Prefer `preloadFor` or `loadFor`** over manual `preload(...)` chains. These methods automatically load everything the serializer needs, including nested `rendersOne`, `rendersMany`, and `delegatedAttribute` associations. Manual preload is fragile — it misses nested dependencies, causing `NonLoadedAssociation` errors at serialization time. Don't switch to manual preload to avoid an extra DB query without data showing it's a real problem. `preloadFor` automatically adapts as serializers evolve — if you add a `rendersMany` to a serializer, every controller using `preloadFor` picks it up automatically. Manual preload chains don't, leading to production `NonLoadedAssociation` errors and harder-to-understand code. Let data lead optimization decisions, not intuition about query counts. Manual `preload(...)` and `load(...)` are still useful outside of serialization contexts (e.g., loading associations for business logic in a service), and beside `preloadFor` for an association it cannot see (below).
