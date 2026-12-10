@@ -47,6 +47,8 @@ pnpm fspec:visible                            # Feature specs (visible browser)
 
 **Never run `uspec` and `fspec` at the same time.** Each spec worker claims its own database from a test-database pool sized for one suite's workers, so two suites at once can exhaust it. It is fine to pass multiple file patterns to a single `pnpm uspec` or `pnpm fspec` invocation.
 
+**With several database connections, tell their test databases apart with a word, never a trailing number**: `bearbnb_test` and `bearbnb_reporting_test`, not `bearbnb_test_2`. Migrating a connection recreates its pool as numbered copies of its test database (`bearbnb_test_2` and up), silently dropping any database that already has one of those names.
+
 **Spec files share one process and run in shuffled order**, so process-wide state a spec leaves behind fails whichever file runs next. Stub env and globals, spy, and turn on fake timers only in `beforeEach` or the example, never in `beforeAll` or at a file's top level; those are undone around every example once the spec setup has the `afterEach` in [Stubbing environment values in specs](#stubbing-environment-values-in-specs). Leave other process-wide state, such as module-level variables, alone or put it back.
 
 **Path filters match by prefix, not by directory.** vitest's positional path filters (including `pnpm fspec <path>`) match by prefix/substring against file paths, not real path-scoping — `pnpm fspec spec/features/host` also runs a sibling directory like `spec/features/host-verification/` (prefix collision). Check the reported file count rather than assuming a filter scoped the run to what its path implies.
@@ -528,6 +530,9 @@ Set up the negative spec so the principal is fully authenticated and authorized 
 expect(result).toMatchDreamModels([bedroom, kitchen])  // Same class + primary key per model, order-insensitive
 expect(result).toMatchDreamModel(bedroom)              // Single model
 
+// Date/time values: toEqualCalendarDate, toEqualClockTime, toEqualClockTimeTz, toEqualDateTime
+expect(booking.startsOn).toEqualCalendarDate(startsOn)
+
 // Standard vitest matchers
 expect(body).toEqual(expect.objectContaining({ id: place.id }))
 expect(body.results).toHaveLength(1)
@@ -537,6 +542,8 @@ expect(place.name).toEqual('Expected Name')
 `toMatchDreamModels` sorts both the received and the expected list by each model's comparison key, then requires every pair to have the same class and primary key, so the assertion passes regardless of the order the query returned the rows in. That is exactly what you want for a query whose order you don't control — `expect(rooms).toMatchDreamModels([bedroom, kitchen])` holds whether the rows come back `[bedroom, kitchen]` or `[kitchen, bedroom]`. Duplicates count: `[bedroom, bedroom]` does not match `[bedroom, kitchen]`.
 
 Do **not** reach for an order-sensitive assertion (`toEqual`, indexing `results[0]`, `.map(r => r.id)` against a fixed list) on a query that declares no order. A Dream query without an `order` — `.all()`, an unordered `associationQuery(...).all()`, a `pluck` — carries no SQL `ORDER BY`, so Postgres may return the rows in any order; the row sequence you happen to observe is not a guarantee and an assertion that depends on it is a latent flake. When order is part of what you're testing, make it explicit in the query — `.order({ name: 'asc' })`, an association `order` option, or sorting the results before the assertion — and only then assert the sequence.
+
+Compare a date/time value with the matcher for its class, never `toEqual`, which can fail on equal values because it compares private fields. Saving or comparing a `CalendarDate`, `ClockTime`, or `ClockTimeTz` caches a string on that instance, so the reloaded value no longer deep-equals the one you saved; the failure says "Compared values serialize to the same structure". For a `DateTime`, `toEqual` also compares the zone, and a reloaded one is always UTC; `toEqualDateTime` compares the instant. `toEqualClockTimeTz` compares the offset, and a reloaded value is UTC too, so convert the expected one: `toEqualClockTimeTz(callWindowStart.setZone('UTC'))`.
 
 ## Feature Spec Matchers
 

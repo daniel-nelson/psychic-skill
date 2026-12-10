@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.115.0 — 2026-12-09
+
+### Added
+
+- **`workers.md`** — "Default: Immediate Invocation": specs ignore the whole `delay`, `jobId` included, so a debounced method runs once per call. Spec the debounce by asserting what reaches `backgroundWith`; only a spec of the collapsing itself needs manual mode.
+- **`testing.md`** — "Key Test Matchers": compare a date/time value with the matcher for its class (`toEqualCalendarDate`, `toEqualClockTime`, `toEqualClockTimeTz`, `toEqualDateTime`), never `toEqual`, which can fail on equal values. `toEqualClockTimeTz` compares the offset, so convert the expected value to UTC before comparing it with a reloaded one. "Running Tests": with several database connections, tell their test databases apart with a word (`bearbnb_reporting_test`), never a trailing number, because migrating a connection drops any database named like one of its pool's numbered copies.
+- **`soft-delete.md`** — "Restore (undestroy)": `undestroy: true` on `updateOrCreateBy` or `findOrCreateBy` restores the most recently deleted match when there is no live one, and creates a record only when there is neither. Use these two even where requests may race, with a partial unique index on the lookup: the losing insert fails with a unique violation, a `500` unless caught, while `createOrFindBy` and `createOrUpdateBy` silently create a second record instead of restoring.
+- **`models.md`** — "Which method to use": on a `@SoftDelete()` model, `undestroy: true` on the two find-first methods restores a deleted match; where requests may race, back the lookup with a partial unique index.
+
+### Changed
+
+- **`workers.md`** — "Debounce with jobId": re-backgrounding discards the earlier call's arguments, a call in the last second of the delay queues a second job, and there is no maximum wait, so calls that keep arriving can postpone the job indefinitely. Write the handler to read current state and tolerate a second run. "Priority Levels": on BullMQ Pro, a job with a `workstream` or `groupId` carries its priority as `group.priority` alone, which orders it among the jobs of its own group, not against other groups. "Manual Mode": the example calls `WorkerTestUtils.clean()` in its `beforeEach`, so jobs left by an earlier run don't run too, and `workScheduled()` for its delayed job, which `work()` never runs.
+- **`serializers.md`** — "Rendering an async-computed shape on the model": `rendersOne` / `rendersMany` on a property that is not an association requires a `serializer`, or a `viewModelClass` for a view model.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.50.3, `@rvoh/psychic` 3.20.2 and `@rvoh/psychic-workers` 2.10.2.
+
+### Removed
+
+- **`serializers.md`** — the section requiring a type argument on `rendersOne`, `rendersMany` and `delegatedAttribute` for a property declared on an STI child. They accept the child's own properties as `.attribute` does: `.rendersMany('bedTypes', { serializer: BedTypeSerializer })`.
+
 ## 0.114.0 — 2026-12-09
 
 ### Added

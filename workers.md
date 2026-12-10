@@ -115,9 +115,9 @@ Use a `delay` when:
 
 ### Debounce with jobId
 
-`delay` carries an optional `jobId`, which gives debounce behavior. If a job with the same `jobId` is already queued with a delay, re-backgrounding with that `jobId` overwrites the previous job but resets the delay timer from the current time. This reduces duplicate work when events fire in quick succession.
+`delay` carries an optional `jobId`, which gives debounce behavior. While a job with the same `jobId` is waiting out its delay, re-backgrounding replaces it, discarding the earlier call's arguments, and restarts the delay from the current time. The exception is the last second of the delay: a call then leaves the pending job to run and queues a second one. There is no maximum wait: calls that keep arriving closer together than the delay minus one second postpone the job indefinitely, so work that must run within a limit needs its own stored first-owed time.
 
-Debounce guarantees the job runs at least once, at or after the moment it was last scheduled. It is for collapsing repeated expensive work when events fire in quick succession, not for guaranteeing the work happens only once. Re-arming the same `jobId` from inside the job's own running handler is safe.
+Debounce guarantees the job runs at least once, at or after the moment it was last scheduled. It is for collapsing repeated expensive work when events fire in quick succession, not for guaranteeing the work happens only once, so write the handler to read current state and tolerate a second run. Re-arming the same `jobId` from inside the job's own running handler is safe.
 
 The debounce delay must be at least 3 seconds; a shorter one throws.
 
@@ -386,7 +386,7 @@ Key points:
 - **`pluckEach` selects only the `id` column** — no hydration, minimal memory.
 - **Priorities create natural backpressure.** Expanders (`last`) yield to individual jobs (`not_urgent`), so the in-flight count of individual jobs never exceeds roughly `worker_count * concurrency * batch_size`. Priority orders worker slots; it does not throttle a running job's request rate. To bound pressure on an external service, put those jobs on a named workstream with a [`rateLimit`](#rate-limiting).
 - **The expander and individual-worker services must route to the same queue.** Priority is only meaningful within a single BullMQ queue: jobs in different queues have separate worker pools and never compete for the same slots, so putting expanders and individual jobs on different queues silently defeats the backpressure — each queue just drains independently, and you're back to unbounded fan-out.
-- **To isolate this fan-out to its own queue** (keeping it off the default queue entirely, so it can't crowd out unrelated `not_urgent`/`last` work there — a [check-in/heartbeat job](#priority-levels) at `last` waits behind every expander enqueued before it, for most of a long run), route both the expander and the individual-worker service to the same named `workstream`. The mapped priority is written to BullMQ's top-level `priority` on every job, grouped or not, so the expander/individual backpressure survives the isolation on open-source BullMQ and on Pro alike.
+- **To isolate this fan-out to its own queue** (keeping it off the default queue entirely, so it can't crowd out unrelated `not_urgent`/`last` work there — a [check-in/heartbeat job](#priority-levels) at `last` waits behind every expander enqueued before it, for most of a long run), route both the expander and the individual-worker service to the same named `workstream`. Their jobs then share one queue and, on BullMQ Pro, one group, so the expander/individual backpressure survives the isolation on open-source BullMQ and on Pro alike.
 - **If the kickoff is interrupted,** only the expanders already enqueued will run, and if the kickoff job itself is retried it will re-pluck from the beginning — so every ID already enqueued in a batch is enqueued again, and `_processOne` redoes that record's work when the record is still there. When repeating a record's work is expensive, stamp a datetime column on the record as each one finishes and filter the kickoff's `pluckEach` query on it, so a re-pluck skips what is already done.
 - **Individual jobs still follow the standard rule of passing IDs, not model instances.** Hydrate inside `_processOne`.
 
@@ -399,7 +399,7 @@ type BackgroundQueuePriority = 'urgent' | 'default' | 'not_urgent' | 'last'
 // Maps to BullMQ numeric priority: 1 (urgent), 2 (default), 3 (not_urgent), 4 (last)
 ```
 
-**Priority ordering and workstreams compose.** When a `backgroundJobConfig` sets a `workstream` (or a `groupId`), the priority number is still written to BullMQ's top-level `priority` — the only priority open-source BullMQ reads — so a service gets workstream isolation and priority ordering together.
+**Priority ordering and workstreams compose.** When a `backgroundJobConfig` sets a `workstream` (or a `groupId`), open-source BullMQ still gets the priority number as the job's top-level `priority`, the only one it reads, so a service gets workstream isolation and priority ordering together.
 
 ```typescript
 export default class FileImportService extends ApplicationBackgroundedService {
@@ -409,7 +409,7 @@ export default class FileImportService extends ApplicationBackgroundedService {
 }
 ```
 
-BullMQ Pro adds a `group.priority` alongside that top-level priority, which orders a job's group against the queue's other groups — a different question from which job within a group runs next. Running Pro means passing `QueuePro` and `WorkerPro` as the `Queue` and `Worker` providers in the workers initializer (see [Worker Configuration](#worker-configuration)).
+On BullMQ Pro, a backgrounded job with a `workstream` or `groupId` carries its priority as `group.priority` alone, which orders it among the jobs of its own group, not against other groups. Running Pro means passing `QueuePro` and `WorkerPro` as the `Queue` and `Worker` providers in the workers initializer (see [Worker Configuration](#worker-configuration)).
 
 Use `last` for check-in/heartbeat jobs (e.g., Dead Man's Snitch) so they only run after all other work is processed, giving confidence that the queue is healthy. Keep bulk work — like the [fan-out pattern](#fanning-out-background-jobs-for-very-large-record-sets) — off `default`, so a large bulk run doesn't hold up genuinely important application jobs at that tier.
 
@@ -946,6 +946,24 @@ By default, backgrounded methods execute immediately and synchronously in tests 
 await IntercomSyncService.syncHost(host)
 ```
 
+The whole `delay` is ignored, `jobId` included, so a [debounced](#debounce-with-jobid) method runs once per call: a spec that calls it twice and expects one run fails. Spec the debounce by asserting what reaches `backgroundWith`:
+
+```typescript
+it('debounces the sync per host', async () => {
+  const spy = vi.spyOn(IntercomSyncService, 'backgroundWith').mockResolvedValue(undefined)
+
+  await IntercomSyncService.syncHost(host)
+
+  expect(spy).toHaveBeenCalledWith(
+    { delay: { minutes: 2, jobId: `intercom-sync-host-${host.id}` } },
+    '_syncHost',
+    host.id
+  )
+})
+```
+
+Only a spec of the collapsing itself needs manual mode, with a running Redis and `WorkerTestUtils.workScheduled()` to run the delayed job.
+
 ### Manual Mode
 
 For tests that need to verify queuing behavior or test timing, switch to manual invocation:
@@ -956,6 +974,7 @@ import { WorkerTestUtils } from '@rvoh/psychic-workers/utils'
 
 beforeEach(async () => {
   PsychicAppWorkers.getOrFail().set('testInvocation', 'manual')
+  await WorkerTestUtils.clean()
 })
 
 afterEach(async () => {
@@ -965,7 +984,7 @@ afterEach(async () => {
 it('processes the job', async () => {
   await IntercomSyncService.syncHost(host)  // Queued only, not executed
 
-  await WorkerTestUtils.work()              // Process all queued jobs
+  await WorkerTestUtils.workScheduled()     // Run the delayed job; work() runs only undelayed ones
 
   // Assert on side effects after jobs have run
 })

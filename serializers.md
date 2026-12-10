@@ -447,7 +447,7 @@ The action is then `@OpenAPI(PlaceWithNearbySerializer, { status: 200 })` over `
 // Place.ts — a declared property, not a column (columns stay bare — see models.md)
 public availabilitySummary: PlaceAvailabilitySummaryView | null = null
 
-// PlaceSerializer.ts — `serializer` is required for a non-Dream, non-ViewModel value
+// PlaceSerializer.ts — not an association, so `serializer` (or a view model's `viewModelClass`) is required
 .rendersOne('availabilitySummary', { serializer: PlaceAvailabilitySummaryViewSerializer, optional: true })
 
 // PlacesController.ts
@@ -491,27 +491,6 @@ export const RoomBedroomSummarySerializer = (bedroom: Bedroom) =>
 export const RoomBedroomSerializer = (bedroom: Bedroom) =>
   RoomSerializer(Bedroom, bedroom)
     .attribute('bedTypes')  // Bedroom-specific field
-```
-
-### Generic Parameter on `rendersOne`, `rendersMany`, and `delegatedAttribute`
-
-When an STI child serializer calls `rendersOne`, `rendersMany`, or `delegatedAttribute` on a property the **child** declares, pass the child class as a generic: these three resolve names against the class type the base serializer hands `DreamSerializer` (`typeof Room`), so a child-only property isn't found without it. Associations are always declared on the base and need none.
-
-`.attribute` resolves names against the record's own type, and `.customAttribute` doesn't do type inference, so neither needs this.
-
-```typescript
-// CORRECT — pass <Bedroom> so rendersMany can resolve the Bedroom-only `bedTypes`
-export const RoomBedroomForGuestsSerializer = (bedroom: Bedroom, passthrough: { locale: LocalesEnum }) =>
-  RoomForGuestsSerializer(Bedroom, bedroom, passthrough)
-    .rendersMany<Bedroom>('bedTypes', { serializer: BedTypeSerializer })
-
-// CORRECT — pass <Bathroom> for rendersOne
-export const RoomBathroomForGuestsSerializer = (bathroom: Bathroom, passthrough: { locale: LocalesEnum }) =>
-  RoomForGuestsSerializer(Bathroom, bathroom, passthrough)
-    .rendersOne<Bathroom>('bathOrShowerStyle', { serializer: BathOrShowerStyleSerializer })
-
-// WRONG — omitting the generic causes type errors
-  .rendersMany('bedTypes', { serializer: BedTypeSerializer })
 ```
 
 ## preloadFor Integration
