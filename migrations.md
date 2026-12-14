@@ -271,7 +271,7 @@ await DreamMigrationHelpers.addEnumValue(db, {
   value: 'mansion',
 })
 
-// Rename value in place, in one migration (down() renames it back)
+// Rename value in place, in one migration; down() calls it with from and to swapped
 await DreamMigrationHelpers.renameEnumValue(db, {
   enumName: 'place_styles_enum',
   from: 'tent',

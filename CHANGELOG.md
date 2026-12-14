@@ -4,7 +4,7 @@
 
 ### Added
 
-- **`migrations.md`** — "Modify Enum": `DreamMigrationHelpers.renameEnumValue(db, { enumName, from, to })` renames an enum value in place in one migration; its `down()` renames it back.
+- **`migrations.md`** — "Modify Enum": `DreamMigrationHelpers.renameEnumValue(db, { enumName, from, to })` renames an enum value in place in one migration; a `down()` that swaps `from` and `to` renames it back.
 
 ### Changed
 
