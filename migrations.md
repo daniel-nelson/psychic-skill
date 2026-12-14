@@ -271,6 +271,13 @@ await DreamMigrationHelpers.addEnumValue(db, {
   value: 'mansion',
 })
 
+// Rename value in place, in one migration (down() renames it back)
+await DreamMigrationHelpers.renameEnumValue(db, {
+  enumName: 'place_styles_enum',
+  from: 'tent',
+  to: 'campsite',
+})
+
 // Drop value (requires data migration)
 await DreamMigrationHelpers.dropEnumValue(db, {
   enumName: 'place_styles_enum',
@@ -281,40 +288,62 @@ await DreamMigrationHelpers.dropEnumValue(db, {
 })
 ```
 
-### Renaming an Enum Value (Two-Migration Pattern)
+A `replacements` entry for a **scalar** enum column is exactly `{ table, column, replaceWith }`. The `behavior` key (`'remove'` to strip the value from array cells, `'replace'` to swap it) applies **only** to array columns, where the entry also carries `array: true`:
 
-PostgreSQL cannot add and use a new enum value in the same transaction, and Dream runs all pending migrations in a single transaction by default. This isn't specific to renaming — **any** migration that adds an enum value and then uses that value (an `INSERT`, an `UPDATE`, a `dropEnumValue` replacement) needs the addition committed in its own transaction before a later migration can use it, per [Forcing a New Transaction in Migrations](#forcing-a-new-transaction-in-migrations) below. A rename is just the most common shape of this, and it's the one worked through here. To rename an enum value (add the new name, migrate data from old to new, drop the old name), you must use **two separate migration files**.
+```typescript
+// array column: strip 'dump' from every cell
+{ table: 'places', column: 'past_styles', array: true, behavior: 'remove' }
+// array column: swap 'dump' for 'cave' in every cell
+{ table: 'places', column: 'past_styles', array: true, behavior: 'replace', replaceWith: 'cave' }
+```
+
+Add one entry per table and column that uses the enum.
+
+**Anything stored against a replacement column that the retype has to re-derive — a check constraint, a partial-index predicate, an expression index, a `DEFAULT` — can block `dropEnumValue`**, which retypes each replacement column to `text`, recreates the enum, and retypes back. The error it raises names the column, lists its check constraints with a paste-ready `DreamMigrationHelpers.dropConstraint(...)` call for each, and names the other candidates; drop the blocker before the first `dropEnumValue` and re-add whatever should survive. A type-agnostic check such as `column IS NOT NULL` never blocks.
+
+### Using a Newly Added Enum Value (Two-Migration Pattern)
+
+Most enum changes take one migration: `addEnumValue`, `renameEnumValue`, or `dropEnumValue` replacing with a value the enum already has. Two are needed only in the rare case where the same change must use a value it adds. PostgreSQL cannot use an enum value in the transaction that added it — in an `INSERT`, an `UPDATE`, a check constraint, or any `dropEnumValue` on that enum — and Dream runs pending migrations in one transaction, so add the value in one migration and use it in a later one that starts a new transaction ([Forcing a New Transaction in Migrations](#forcing-a-new-transaction-in-migrations)).
+
+Example: retire `lean_to` by splitting its rows — those with "hut" in the name to a new `hut`, the rest to the existing `cabin`.
 
 **Migration 1** — add the new enum value:
 
 ```bash
-pnpm psy g:migration add-treehouse-place-style
+pnpm psy g:migration add-hut-place-style
 ```
 
 ```typescript
 export async function up(db: Kysely<any>): Promise<void> {
   await DreamMigrationHelpers.addEnumValue(db, {
     enumName: 'place_styles_enum',
-    value: 'treehouse',
+    value: 'hut',
   })
 }
 
 export async function down(): Promise<void> {}
 ```
 
-**Migration 2** — replace the old value with the new one and drop it:
+**Migration 2** — move rows to the new value, then drop the old one:
 
 ```bash
-pnpm psy g:migration replace-legacy-place-style-with-treehouse
+pnpm psy g:migration split-legacy-place-style
 ```
 
 ```typescript
 export async function up(db: Kysely<any>): Promise<void> {
+  await db
+    .updateTable('places')
+    .set({ style: 'hut' })
+    .where('style', '=', 'lean_to')
+    .where('name', 'ilike', '%hut%')
+    .execute()
+
   await DreamMigrationHelpers.dropEnumValue(db, {
     enumName: 'place_styles_enum',
     value: 'lean_to',
     replacements: [
-      { table: 'places', column: 'style', replaceWith: 'treehouse' },
+      { table: 'places', column: 'style', replaceWith: 'cabin' },
     ],
   })
 }
@@ -327,20 +356,9 @@ export async function down(db: Kysely<any>): Promise<void> {
 }
 ```
 
-A `replacements` entry for a **scalar** enum column is exactly `{ table, column, replaceWith }`. The `behavior` key (`'remove'` to strip the value from array cells, `'replace'` to swap it) applies **only** to array columns, where the entry also carries `array: true`:
+Migration 2 starts a new transaction because it contains `dropEnumValue`; a migration that uses the new value without `dropEnumValue` calls `DreamMigrationHelpers.newTransaction()` first.
 
-```typescript
-// array column: strip 'lean_to' from every cell
-{ table: 'places', column: 'past_styles', array: true, behavior: 'remove' }
-// array column: swap 'lean_to' for 'treehouse' in every cell
-{ table: 'places', column: 'past_styles', array: true, behavior: 'replace', replaceWith: 'treehouse' }
-```
-
-Dream automatically starts a new transaction when it encounters `dropEnumValue` in a migration, ensuring the new enum value from Migration 1 is committed and visible before Migration 2 tries to use it as a replacement. If an enum is used on multiple tables/columns, add a separate entry in the `replacements` array for each.
-
-**Anything stored against a replacement column that the retype has to re-derive — a check constraint, a partial-index predicate, an expression index, a `DEFAULT` — can block `dropEnumValue`**, which retypes each replacement column to `text`, recreates the enum, and retypes back. The error it raises names the column, lists its check constraints with a paste-ready `DreamMigrationHelpers.dropConstraint(...)` call for each, and names the other candidates; drop the blocker before the first `dropEnumValue` and re-add whatever should survive. A type-agnostic check such as `column IS NOT NULL` never blocks.
-
-**A fully-restoring rollback must be split across the pair, exactly like the forward pass.** The minimal `down()` above only re-adds the dropped value, which is safe. But a `down()` that also maps rows back with `dropEnumValue` can't re-`addEnumValue` and `dropEnumValue` in one file (same one-transaction constraint as the forward pass). Mirror the split: re-`addEnumValue`s in Migration 2's `down()`, row-mapping `dropEnumValue`s in Migration 1's `down()`. The pair rolls back together (`--steps 2`).
+**A rollback that maps rows back must be split across the pair, exactly like the forward pass.** The minimal `down()` above only re-adds the dropped value, which is safe. A `down()` that also maps rows back can't re-`addEnumValue` and `dropEnumValue` in one file, for the same reason. Mirror the split: re-`addEnumValue`s in Migration 2's `down()`, row-mapping `dropEnumValue`s in Migration 1's `down()`. The pair rolls back together (`--steps 2`).
 
 ### Forcing a New Transaction in Migrations
 
