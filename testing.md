@@ -834,7 +834,7 @@ Avoid flat naming like `guest-browses-places.spec.ts` — the directory structur
 
 ### Waiting for the Browser
 
-The test process and the browser run concurrently, so `page.waitForNetworkIdle({ idleTime: 500 })` is the general-purpose wait before interacting with the page or asserting on the database. When the UI visibly changes after the API call (e.g., navigation to a new path), waiting on that UI change is a cleaner signal:
+The test process and the browser run concurrently, so wait for an action's outcome before the next step or a database query. Page assertions (`toHavePath`, `toMatchTextContent`) retry until they pass or time out, so asserting the visible result is the wait:
 
 ```typescript
 await clickButton('Create Place')
@@ -842,7 +842,7 @@ await expect(page).toHavePath('/places')        // proves the response completed
 const place = await Place.firstOrFail()          // safe to query now
 ```
 
-`toHavePath` compares the pathname only — internally `new URL(href).pathname` — so it ignores the query string. That makes it a completion signal only when the path actually changes. If the route stays the same except for query params, the assertion can pass instantly without waiting for the mutation. A spec that starts on `/places?placeId=123`, triggers a delete, and asserts `await expect(page).toHavePath('/places')` passes the moment it runs: the pathname was already `/places` before the mutation, so nothing was waited for and the row may still exist.
+`toHavePath` compares the pathname only, ignoring the query string, so it is a completion signal only when the path changes. If the route stays the same except for query params — a delete from `/places?placeId=123` that lands back on `/places` — the assertion passes at once, before the delete lands.
 
 When the path doesn't change, wait on the eventual state instead. Poll the database for the actual outcome:
 
@@ -854,3 +854,5 @@ await expect
 ```
 
 Or wait on a UI signal genuinely tied to the mutation finishing (a removed row, a success banner) — not on a `toHavePath` that was already true.
+
+Failing both, start `page.waitForResponse(...)` before the action, matching the request's method and URL, and await it after — one per request when the action fires several. Avoid `page.waitForNetworkIdle`: it counts every request since the spec file's shared page opened, so one that `resetBrowserState` cut off between examples can stay counted and time out a later, unrelated example.
