@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.116.0 — 2026-12-14
+
+### Added
+
+- **`migrations.md`** — "Modify Enum": `DreamMigrationHelpers.renameEnumValue(db, { enumName, from, to })` renames an enum value in place in one migration; its `down()` renames it back.
+
+### Changed
+
+- **`testing.md`** — "Waiting for the Browser": wait for an action's outcome before the next step or a database query. Page assertions (`toHavePath`, `toMatchTextContent`) retry, so asserting the visible result is the wait; when the path doesn't change, poll the database or wait on a UI signal tied to the mutation. Failing both, start `page.waitForResponse(...)` before the action and await it after, one per request the action fires. Avoid `page.waitForNetworkIdle`: a request `resetBrowserState` cut off between examples can stay counted on the shared page and time out a later, unrelated example.
+- **`migrations.md`** — "Using a Newly Added Enum Value (Two-Migration Pattern)": most enum changes take one migration (`addEnumValue`, `renameEnumValue`, or `dropEnumValue` replacing with a value the enum already has); two are needed only in the rare case where the same change uses a value it adds. The worked example splits `lean_to` rows between a new `hut` and the existing `cabin`, and a migration that uses the new value without `dropEnumValue` calls `DreamMigrationHelpers.newTransaction()` first. "Modify Enum" carries the scalar and array `replacements` shapes, one entry per table and column, and what can block `dropEnumValue`, so they apply to every `dropEnumValue`.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.51.0.
+
 ## 0.115.0 — 2026-12-09
 
 ### Added
