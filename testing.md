@@ -305,6 +305,8 @@ describe('Place', () => {
 })
 ```
 
+A `{ lock: true }` guarded write needs a spec that fails when `lock` is removed; see [locking.md — Testing a guarded write](locking.md#testing-a-guarded-write).
+
 ## Controller Specs
 
 Controller specs use `OpenapiSpecRequest` for type-safe HTTP testing:

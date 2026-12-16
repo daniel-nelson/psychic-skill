@@ -122,6 +122,75 @@ delete — see [soft-delete.md](soft-delete.md). `reallyDestroy` takes the same 
 
 `lock` lives on the query, never on an instance.
 
+## Testing a guarded write
+
+A spec that races two claims with `Promise.all` goes red without `lock` only when the two happen to
+interleave inside the read-then-write window the lock closes. Whether they do depends on timing and
+on whatever the claim awaits first, so for some claims that spec passes with `lock` removed. Put the
+losing change inside that window yourself: hold the row with a guarded write whose callback waits,
+start the write under test (here `booking.confirm()`, running the claim above), wait until Postgres
+reports a statement waiting on a lock, then let the holder write and commit:
+
+```typescript
+import Booking from '#models/Booking.js'
+import db from '#src/db/index.js'
+import createBooking from '#spec/factories/BookingFactory.js'
+import { sql } from 'kysely'
+
+async function untilAStatementWaitsOnALock(timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const { rows } = await sql<{ waiting: number }>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`.execute(db())
+    if (rows[0]!.waiting > 0) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error(`no statement waited on a lock within ${timeoutMs}ms`)
+}
+
+describe('Booking#confirm', () => {
+  it('does not confirm a booking the guest cancels while the confirm waits for it', async () => {
+    const booking = await createBooking({ status: 'pending' })
+    let held!: () => void
+    let release!: () => void
+    const rowHeld = new Promise<void>(resolve => (held = resolve))
+    const released = new Promise<void>(resolve => (release = resolve))
+
+    // the guest's cancel holds the row lock until released, then writes and commits
+    const cancel = Booking.where({ id: booking.id }).update(
+      async () => {
+        held()
+        await released
+        return { status: 'cancelled' }
+      },
+      { lock: true },
+    )
+
+    await rowHeld
+    const confirm = booking.confirm() // the guarded write under test
+    try {
+      await untilAStatementWaitsOnALock()
+    } finally {
+      release()
+    }
+    await cancel
+
+    expect(await confirm).toEqual(0)
+    await booking.reload()
+    expect(booking.status).toEqual('cancelled')
+  })
+})
+```
+
+With the lock, the confirm's locked read waits, re-checks `status: 'pending'` against the committed
+row, and claims nothing. Without it, the confirm has already read the booking as pending; its
+per-instance write waits for the row, then overwrites the cancel, and the count is `1`. (The no-`lock`
+`update(attributes, { skipHooks: true })` is one `UPDATE ... WHERE` that re-checks on its own, so it
+stays green — correctly; see [querying.md](querying.md).) The holder must not write before the wait
+is observed: a change committed before the confirm reads is a sequential case the spec passes either
+way. The same holder covers `destroy({ lock: true })`.
+
 ## What a lock costs
 
 - **`batchSize` defaults to 10**, not the 1000 an unlocked batch uses, and the small default is

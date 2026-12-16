@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.117.0 — 2026-12-16
+
+### Added
+
+- **`locking.md`** — "Testing a guarded write": a spec that races two claims with `Promise.all` can pass with `lock` removed, so put the losing change inside the read-then-write window yourself. Hold the row with a guarded write whose callback waits, start the write under test, poll `pg_stat_activity` until a statement waits on a lock, then let the holder write and commit. The worked example runs `booking.confirm()` while the guest's cancel holds the row and expects `0` rows claimed; the holder must not write before the wait is observed. The same holder covers `destroy({ lock: true })`.
+- **`testing.md`** — "Model Specs": a `{ lock: true }` guarded write needs a spec that fails when `lock` is removed, with a link to that `locking.md` section.
+
+### Changed
+
+- **`soft-delete.md`** — "Foreign key constraints": a soft delete only sets `deleted_at`, so neither `restrict` nor `cascade` fires on it. `restrict` refuses a `reallyDestroy()` of a parent that still has children but accepts a new child of a soft-deleted parent, whose required `BelongsTo` then throws on access.
+- **`SKILL.md`** — ecosystem baseline: `@rvoh/dream` 2.51.1.
+
+### Removed
+
+- **`serializers.md`** — "A compound response is still one serializer": the note on what happens when an action hands `this.ok` the raw object instead of calling the composing serializer.
+
 ## 0.116.0 — 2026-12-14
 
 ### Added
