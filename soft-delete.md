@@ -49,7 +49,7 @@ The decorator is what `sync` records: it regenerates `src/types/dream.ts` with t
 
 ### Foreign key constraints
 
-When using soft delete, use the default `restrict` foreign key constraint (not `cascade`). Since the parent row is not actually deleted, a `cascade` constraint would not fire, and `restrict` correctly prevents deletion of rows that still have references:
+When using soft delete, use the default `restrict` foreign key constraint (not `cascade`). A soft delete only sets `deleted_at`, so neither constraint fires on it: `restrict` refuses a `reallyDestroy()` of a parent that still has children, but accepts a new child of a soft-deleted parent, and that child's required `BelongsTo` [throws on access](models.md#a-required-belongsto-is-a-two-way-non-nullable-contract):
 
 ```typescript
 await db.schema
