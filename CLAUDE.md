@@ -68,6 +68,10 @@ Being true is not sufficient. Every added word costs context and dilutes what su
 
 Run this before adding anything — a processed learning, a new section, an expansion of an existing one.
 
+### A framework defect goes upstream, not into the skill
+
+Apply this before the rubric. When a candidate's substance is a defect whose fix belongs in Dream/Psychic — wrong framework behavior, or an error that misleads or carries no message — file an upstream note and record nothing about it in the skill: not the defect, its consequences, a workaround, or a symptom note. It does not earn its place whatever band it would score, and skill text that already records one is cut the same way. The note is a local-only ALL-CAPS file (`BUG_*.md`, `FEATURE_REQUEST_*.md`) at the root of the affected package's own repo under `~/work/dream_and_psychic`, never committed: what is wrong, quoting source; why it matters; a suggested fix. When it is unclear whether a behavior is a defect or deliberate, that is the maintainer's call (see "Who decides"); this rule settles what happens once it is one.
+
 ### The rubric
 
 1. **Failure mode.** If an agent doesn't know this, what happens?
@@ -104,7 +108,7 @@ You own skill craft here. The maintainer owns product judgment. Sorting a questi
 
 **Yours to decide, apply, and report in a line or two:** wording and length, whether an example is carried inline or referenced, which file a piece of guidance lives in, how a cross-link is phrased, whether a candidate earns its place, whether a paragraph is cut, rewritten, or left alone, and how a correction is framed. Never build an option menu for one of these. Never offer an option the rubric has already judged fails.
 
-**His to decide:** whether a topic is in the skill's scope at all, whether a framework behavior should be filed upstream instead of documented, a reversal of something he previously settled, and anything turning on his taste or on facts that are not in the repository.
+**His to decide:** whether a topic is in the skill's scope at all, whether a framework behavior should be filed upstream instead of documented (a clear defect is already ruled on, above), a reversal of something he previously settled, and anything turning on his taste or on facts that are not in the repository.
 
 ### The tests to decide by
 
